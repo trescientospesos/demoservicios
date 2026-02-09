@@ -1,0 +1,11 @@
+Tienda_Nombre,Tienda_Descripcion,Tienda_Telefono,Tienda_Prefijo,Tienda_Moneda,Tienda_Color_1,Tienda_Color_2,Tienda_Color_Acento,Prod_Categoria,Prod_Nombre,Prod_Descripcion,Prod_Precio,Prod_Variantes,Prod_Imagen
+Servicios Pro,Expertos a tu disposición,123456,1,$,#475569,#1e293b,#0ea5e9,Hogar,Fontanería Express,Reparación rápida de fugas y grifería.,55,"Urgente,Estándar,Revisión",https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Técnico,Mantenimiento AC,Servicio completo de limpieza y carga de gas.,60,"Split Pared,Cassette Techo,Centralizado",https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Bienestar,Masaje Terapéutico,Sesión personalizada de relajación profunda.,45,"Aceite Lavanda,Aceite Romero,Descontracturante",https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Salud,Clase de Yoga,Instrucción profesional para cuerpo y mente.,15,"Hatha,Vinyasa,Restaurativo",https://images.unsplash.com/photo-1599901860904-17e6ed7083a0?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Hogar,Jardinería,Cuidado integral de zonas verdes.,25,/hora,https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Profesional,Asesoría Legal,Consultoría experta para tus necesidades legales.,80,"Civil,Laboral,Mercantil",https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Diseño,Diseño de Identidad,Creación de logotipos y papelería corporativa.,150,"Estilo Minimalista,Estilo Vintage,Estilo Moderno",https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=500&q=80
+,,,,,,,,Técnico,Soporte Informático,Diagnóstico y reparación de equipos.,30,"PC Sobremesa,Laptop,Mac",https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=500&q=80
+
+,,,,,,,,Eventos,Fotografía Pro,Cobertura de eventos y sesiones privadas.,120,"Retrato,Evento Social,Corporativo",https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=500&q=80

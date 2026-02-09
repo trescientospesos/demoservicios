@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Servicios</title>
+    
+    <!-- Librerías -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Montserrat', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            light: 'var(--color-brand-light)',
+                            DEFAULT: 'var(--color-brand-main)',
+                            dark: 'var(--color-brand-dark)',
+                        },
+                        accent: 'var(--color-accent)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            /* Valores por defecto */
+            --color-brand-light: #94a3b8;
+            --color-brand-main: #475569;
+            --color-brand-dark: #1e293b;
+            --color-accent: #0ea5e9;
+            --bg-color: #f8fafc;
+        }
+
+        body { background-color: var(--bg-color); padding-bottom: 100px; }
+        
+        .card-enter { animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .btn-dynamic {
+            background-color: var(--color-brand-dark);
+            color: white;
+            transition: all 0.2s ease;
+        }
+        .btn-dynamic:hover {
+            background-color: var(--color-accent);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .btn-dynamic:active { transform: scale(0.98); }
+
+        .glass-header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid rgba(0,0,0, 0.05);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .cat-btn.active { color: var(--color-brand-dark); font-weight: 700; }
+        .cat-btn.active::after {
+            content: ''; position: absolute; bottom: -6px; left: 50%;
+            transform: translateX(-50%); width: 20px; height: 3px;
+            background-color: var(--color-accent); border-radius: 99px;
+        }
+
+        #loader-overlay {
+            position: fixed; inset: 0; background: #fff; z-index: 9999;
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+            transition: opacity 0.5s ease-out;
+        }
+
+        #toast {
+            visibility: hidden; min-width: 280px; background: #1e293b; color: #fff;
+            border-radius: 8px; padding: 16px; position: fixed; z-index: 100;
+            left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px);
+            opacity: 0; transition: all 0.4s; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+            display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 500;
+        }
+        #toast.show { visibility: visible; opacity: 1; transform: translateX(-50%) translateY(0); bottom: 110px; }
+    </style>
+</head>
+<body class="text-slate-700 antialiased selection:bg-blue-100">
+
+    <!-- PANTALLA DE CARGA -->
+    <div id="loader-overlay">
+        <div class="relative">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-slate-900 mb-4"></div>
+        </div>
+        <p class="text-slate-500 text-xs tracking-[0.2em] uppercase font-bold mt-4 animate-pulse">Cargando catálogo...</p>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast">
+        <i data-lucide="check" class="w-5 h-5 text-emerald-400"></i>
+        <span id="toast-msg">Acción realizada</span>
+    </div>
+
+    <!-- HEADER -->
+    <header class="glass-header sticky top-0 z-40 transition-all duration-300" id="main-header">
+        <div class="max-w-5xl mx-auto px-6 py-4">
+            <div class="flex justify-between items-center gap-6">
+                <div class="flex-1 min-w-0">
+                    <h1 id="shop-name" class="text-xl font-extrabold tracking-tight text-slate-900 truncate">...</h1>
+                    <p id="shop-desc" class="text-slate-400 text-xs font-medium truncate hidden sm:block">...</p>
+                </div>
+
+                <div class="relative w-full max-w-xs hidden md:block group">
+                    <input type="text" id="search-input-desktop" placeholder="Buscar..." class="w-full py-2.5 pl-10 pr-4 rounded-full bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all outline-none">
+                    <i data-lucide="search" class="absolute left-3.5 top-3 text-slate-400 group-focus-within:text-accent w-4 h-4 transition-colors"></i>
+                </div>
+                
+                <button onclick="toggleCart()" class="relative p-2.5 rounded-full hover:bg-slate-50 transition group border border-transparent hover:border-slate-100">
+                    <i data-lucide="shopping-bag" class="text-slate-600 group-hover:text-slate-900 w-5 h-5 transition-colors"></i>
+                    <span id="cart-count" class="absolute top-0 right-0 bg-accent text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center transform scale-0 transition-transform">0</span>
+                </button>
+            </div>
+            
+            <div class="mt-4 md:hidden relative group">
+                 <input type="text" id="search-input-mobile" placeholder="Buscar servicios..." class="w-full py-3 pl-10 pr-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:ring-2 focus:ring-accent/50 outline-none transition-all">
+                 <i data-lucide="search" class="absolute left-3.5 top-3.5 text-slate-400 group-focus-within:text-accent w-4 h-4 transition-colors"></i>
+            </div>
+
+            <div class="mt-2 pt-2">
+                <div id="category-container" class="flex gap-6 overflow-x-auto no-scrollbar py-3 mask-image-gradient"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- LISTA DE PRODUCTOS -->
+    <main class="max-w-5xl mx-auto px-4 py-8 relative z-20 pb-24">
+        <div id="product-grid" class="flex flex-col gap-5"></div>
+        
+        <div id="no-results" class="hidden text-center py-20">
+            <div class="inline-block p-4 rounded-full bg-slate-50 mb-4">
+                <i data-lucide="search-x" class="w-8 h-8 text-slate-300"></i>
+            </div>
+            <p class="text-slate-500 font-medium">No encontramos resultados</p>
+            <button onclick="clearSearch()" class="mt-2 text-accent text-sm font-bold hover:underline">Ver todo</button>
+        </div>
+    </main>
+
+    <!-- BARRA INFERIOR -->
+    <div id="sticky-bar" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-slate-900 text-white rounded-2xl shadow-2xl shadow-slate-900/20 z-40 transform translate-y-[150%] transition-transform duration-500 flex items-center justify-between p-2 pl-6 backdrop-blur-sm bg-opacity-95">
+        <div class="flex flex-col">
+            <span class="text-[10px] uppercase text-slate-400 font-bold tracking-wider">Total</span>
+            <span id="sticky-total" class="font-bold text-lg">0.00</span>
+        </div>
+        <button onclick="toggleCart()" class="bg-white text-slate-900 px-5 py-3 rounded-xl font-bold text-sm hover:bg-slate-200 transition flex items-center gap-2">
+            Ver Pedido <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- MODAL CARRITO -->
+    <div id="cart-modal" class="fixed inset-0 bg-slate-900/20 z-50 hidden opacity-0 transition-opacity duration-300 backdrop-blur-sm flex justify-end">
+        <div class="bg-white w-full max-w-md h-full shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col" id="cart-panel">
+            
+            <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-white/80 backdrop-blur">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Tu Selección</h2>
+                    <p class="text-xs text-slate-500">Confirma para contactar</p>
+                </div>
+                <button onclick="toggleCart()" class="p-2 hover:bg-slate-100 rounded-full text-slate-400 hover:text-slate-900 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 p-6 overflow-y-auto bg-slate-50/50">
+                <div id="cart-items" class="space-y-3"></div>
+                
+                <div id="empty-msg" class="text-center py-24 flex flex-col items-center">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4 text-slate-300">
+                        <i data-lucide="shopping-cart" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-slate-900 font-bold mb-1">Tu lista está vacía</h3>
+                    <p class="text-slate-500 text-sm max-w-[200px]">Selecciona servicios del catálogo.</p>
+                    <button onclick="toggleCart()" class="mt-6 text-accent font-bold text-sm">Volver al catálogo</button>
+                </div>
+            </div>
+
+            <div class="p-6 bg-white border-t border-slate-100 shadow-[0_-10px_40px_rgba(0,0,0,0.03)] z-10">
+                <div class="flex justify-between items-end mb-6">
+                    <span class="text-slate-500 text-sm font-medium">Total Estimado</span>
+                    <span id="cart-final-total" class="text-2xl font-black text-slate-900 tracking-tight">0.00</span>
+                </div>
+
+                <form id="checkout-form" class="space-y-4" onsubmit="event.preventDefault(); sendWhatsApp();">
+                    <div class="space-y-3">
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3 top-3.5 text-slate-400 w-4 h-4"></i>
+                            <input type="text" id="cust-name" required class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none text-sm transition" placeholder="Tu Nombre">
+                        </div>
+                        <div class="relative">
+                            <i data-lucide="phone" class="absolute left-3 top-3.5 text-slate-400 w-4 h-4"></i>
+                            <input type="tel" id="cust-phone" required class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none text-sm transition" placeholder="Tu Teléfono">
+                        </div>
+                        <div class="relative">
+                            <i data-lucide="map-pin" class="absolute left-3 top-3.5 text-slate-400 w-4 h-4"></i>
+                            <textarea id="cust-note" required rows="2" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none resize-none text-sm transition" placeholder="Dirección / Detalles..."></textarea>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="w-full btn-dynamic py-4 rounded-xl font-bold shadow-lg shadow-accent/20 flex justify-center items-center gap-2 group">
+                        Enviar por WhatsApp 
+                        <i data-lucide="send" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA JAVASCRIPT -->
+    <script>
+        // =========================================================================
+        // 📁 CONFIGURACIÓN DEL ARCHIVO
+        // =========================================================================
+        
+        const CSV_LOCAL_FILE = "./datos_tienda.csv";
+        
+        // 🛠️ ¿PROBLEMAS CON TILDES?
+        // Si usas Excel normal y se ven mal los acentos, cambia "UTF-8" por "ISO-8859-1"
+        const CSV_ENCODING = "UTF-8"; 
+        
+        // =========================================================================
+
+        let CONFIG = {
+            storeName: "", desc: "", phone: "", prefix: "1", currency: "$", code: "MXN",
+            colors: { main: '#475569', dark: '#1e293b', accent: '#0ea5e9' }
+        };
+        let PRODUCTS = [];
+        let CART = {};
+        let currentCategory = 'all';
+
+        function formatPrice(amount) {
+            const numberString = amount.toLocaleString('en-US', {
+                minimumFractionDigits: 2, 
+                maximumFractionDigits: 2 
+            });
+            return `${CONFIG.currency} ${numberString} ${CONFIG.code}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initApp();
+            
+            const handleSearch = (e) => {
+                const val = e.target.value;
+                document.getElementById('search-input-desktop').value = val;
+                document.getElementById('search-input-mobile').value = val;
+                renderProducts();
+            };
+            document.getElementById('search-input-desktop').addEventListener('input', handleSearch);
+            document.getElementById('search-input-mobile').addEventListener('input', handleSearch);
+        });
+
+        async function initApp() {
+            Papa.parse(CSV_LOCAL_FILE, {
+                download: true,
+                encoding: CSV_ENCODING, // Usamos la configuración de codificación
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if(results.data && results.data.length > 0) {
+                        processData(results.data);
+                        const loader = document.getElementById('loader-overlay');
+                        loader.style.opacity = '0';
+                        setTimeout(() => loader.remove(), 500);
+                    } else {
+                        showError("Archivo vacío", "El archivo 'datos_tienda.csv' no tiene datos.");
+                    }
+                },
+                error: function(err) {
+                    console.error(err);
+                    showError("Error de Carga", "No se encontró el archivo <b>datos_tienda.csv</b>.<br>Asegúrate de subirlo a GitHub junto a este archivo index.html.");
+                }
+            });
+        }
+
+        function showError(title, msg) {
+            const loader = document.getElementById('loader-overlay');
+            loader.innerHTML = `
+                <div class="text-center p-8 max-w-md mx-auto bg-white rounded-xl shadow-2xl border border-red-100">
+                    <div class="inline-block p-4 rounded-full bg-red-50 text-red-500 mb-4">
+                        <i data-lucide="alert-triangle" class="w-10 h-10"></i>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 mb-2">${title}</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed">${msg}</p>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function processData(rows) {
+            const configRow = rows[0];
+            
+            if(configRow) {
+                CONFIG.storeName = configRow.Tienda_Nombre || "Servicios";
+                CONFIG.desc = configRow.Tienda_Descripcion || "Catálogo online";
+                CONFIG.phone = configRow.Tienda_Telefono || "";
+                CONFIG.prefix = configRow.Tienda_Prefijo || "1";
+                CONFIG.currency = configRow.Tienda_Moneda || "$";
+                CONFIG.code = configRow.Tienda_Codigo_Moneda || "MXN";
+                
+                if (configRow.Tienda_Color_1) CONFIG.colors.main = configRow.Tienda_Color_1;
+                if (configRow.Tienda_Color_2) CONFIG.colors.dark = configRow.Tienda_Color_2;
+                if (configRow.Tienda_Color_Acento) CONFIG.colors.accent = configRow.Tienda_Color_Acento;
+            }
+
+            const categories = new Set();
+            PRODUCTS = [];
+            
+            rows.forEach(row => {
+                if (row.Prod_Nombre && row.Prod_Nombre.trim() !== "") {
+                    PRODUCTS.push({
+                        id: PRODUCTS.length + 1,
+                        category: row.Prod_Categoria || "General",
+                        name: row.Prod_Nombre,
+                        desc: row.Prod_Descripcion || "",
+                        price: parseFloat(row.Prod_Precio) || 0, 
+                        variants: row.Prod_Variantes ? row.Prod_Variantes.split(',').map(v => v.trim()) : [],
+                        image: row.Prod_Imagen || ''
+                    });
+                    categories.add(row.Prod_Categoria || "General");
+                }
+            });
+
+            applyConfig();
+            renderCategoryButtons(Array.from(categories));
+            renderProducts();
+        }
+
+        function applyConfig() {
+            document.getElementById('shop-name').textContent = CONFIG.storeName;
+            document.getElementById('shop-desc').textContent = CONFIG.desc;
+            document.title = CONFIG.storeName;
+
+            const root = document.documentElement;
+            root.style.setProperty('--color-brand-main', CONFIG.colors.main);
+            root.style.setProperty('--color-brand-dark', CONFIG.colors.dark);
+            root.style.setProperty('--color-accent', CONFIG.colors.accent);
+            root.style.setProperty('--color-brand-light', CONFIG.colors.main); 
+        }
+
+        function renderCategoryButtons(cats) {
+            const container = document.getElementById('category-container');
+            container.innerHTML = `
+                <button class="cat-btn active relative whitespace-nowrap px-1 py-2 text-sm font-medium transition text-slate-800 hover:text-slate-600" onclick="filterByCategory('all', this)">
+                    Todo
+                </button>
+            `;
+            
+            cats.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = `cat-btn relative whitespace-nowrap px-1 py-2 text-sm font-medium transition text-slate-400 hover:text-slate-800`;
+                btn.textContent = c;
+                btn.onclick = () => filterByCategory(c, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function filterByCategory(cat, btnElement) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(b => {
+                b.classList.remove('active', 'text-slate-800');
+                b.classList.add('text-slate-400');
+            });
+            btnElement.classList.remove('text-slate-400');
+            btnElement.classList.add('active', 'text-slate-800');
+            renderProducts();
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('product-grid');
+            grid.innerHTML = '';
+            
+            const searchTerm = document.getElementById('search-input-desktop').value.toLowerCase();
+            const filtered = PRODUCTS.filter(p => {
+                const matchSearch = p.name.toLowerCase().includes(searchTerm) || p.desc.toLowerCase().includes(searchTerm);
+                const matchCat = currentCategory === 'all' || p.category === currentCategory;
+                return matchSearch && matchCat;
+            });
+
+            if(filtered.length === 0) {
+                document.getElementById('no-results').classList.remove('hidden');
+            } else {
+                document.getElementById('no-results').classList.add('hidden');
+            }
+
+            filtered.forEach((p, index) => {
+                const hasVariants = p.variants.length > 0;
+                let variantsHTML = '';
+                let unitLabel = '';
+
+                if (hasVariants && p.variants.length === 1 && p.variants[0].startsWith('/')) {
+                    unitLabel = `<span class="text-xs text-slate-400 font-normal ml-1">${p.variants[0]}</span>`;
+                } else if (hasVariants) {
+                    variantsHTML = `
+                        <div class="mt-4">
+                            <select id="var-select-${p.id}" class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-accent focus:border-accent block p-2.5 outline-none cursor-pointer hover:bg-slate-100 transition">
+                                ${p.variants.map(v => `<option value="${v}">${v}</option>`).join('')}
+                            </select>
+                        </div>
+                    `;
+                }
+
+                const imgUrl = p.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.name)}&background=f1f5f9&color=64748b&size=200`;
+
+                const card = document.createElement('div');
+                card.className = 'card-enter bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col sm:flex-row hover:border-accent/30 hover:shadow-lg hover:shadow-accent/5 transition-all duration-300 group';
+                card.style.animationDelay = `${index * 50}ms`;
+                
+                card.innerHTML = `
+                    <div class="sm:w-40 h-48 sm:h-auto flex-shrink-0 relative overflow-hidden bg-slate-100">
+                        <img src="${imgUrl}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" onerror="this.src='https://via.placeholder.com/400x300?text=Sin+Foto'">
+                        <span class="absolute top-3 left-3 bg-white/95 backdrop-blur text-slate-800 text-[10px] font-bold px-2 py-1 rounded-md shadow-sm sm:hidden tracking-wide uppercase">
+                            ${p.category}
+                        </span>
+                    </div>
+                    
+                    <div class="p-6 flex flex-col flex-1 justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <span class="hidden sm:inline-block text-[10px] font-bold tracking-wider text-accent uppercase mb-1">${p.category}</span>
+                                    <h3 class="font-bold text-slate-900 text-lg leading-tight group-hover:text-accent transition-colors">${p.name}</h3>
+                                </div>
+                                <div class="text-right ml-4 whitespace-nowrap">
+                                    <span class="text-xl font-bold text-slate-900 tracking-tight block">${formatPrice(p.price)}</span>
+                                    ${unitLabel}
+                                </div>
+                            </div>
+                            <p class="text-sm text-slate-500 leading-relaxed line-clamp-2 mb-2">${p.desc}</p>
+                            ${variantsHTML}
+                        </div>
+                        
+                        <div class="flex items-center justify-end gap-4 mt-6 pt-5 border-t border-slate-50">
+                             <div class="flex items-center bg-slate-50 rounded-lg h-10 border border-slate-200">
+                                <button onclick="adjustTempQty(${p.id}, -1)" class="w-10 h-full flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-l-lg transition"><i data-lucide="minus" class="w-4 h-4"></i></button>
+                                <input id="qty-${p.id}" value="1" readonly class="w-10 text-center bg-transparent text-sm font-bold text-slate-700 outline-none border-x border-slate-100 h-2/3">
+                                <button onclick="adjustTempQty(${p.id}, 1)" class="w-10 h-full flex items-center justify-center text-slate-400 hover:text-accent hover:bg-blue-50 rounded-r-lg transition"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+                            
+                            <button onclick="addToCart(${p.id})" class="btn-dynamic px-6 h-10 rounded-lg text-sm font-bold shadow-md shadow-slate-200 flex items-center gap-2">
+                                <span>Añadir</span>
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function adjustTempQty(id, change) {
+            const el = document.getElementById(`qty-${id}`);
+            let val = parseInt(el.value) + change;
+            if(val < 1) val = 1;
+            el.value = val;
+        }
+
+        function addToCart(id) {
+            const product = PRODUCTS.find(p => p.id === id);
+            const qty = parseInt(document.getElementById(`qty-${id}`).value);
+            
+            let variant = null;
+            const varSelect = document.getElementById(`var-select-${id}`);
+            if (varSelect) variant = varSelect.value;
+            else if (product.variants.length > 0) variant = product.variants[0];
+
+            const cartKey = variant ? `${id}-${variant}` : `${id}`;
+
+            if (CART[cartKey]) {
+                CART[cartKey].qty += qty;
+            } else {
+                CART[cartKey] = { ...product, qty: qty, selectedVariant: variant, cartKey: cartKey };
+            }
+
+            document.getElementById(`qty-${id}`).value = 1;
+            updateCartUI();
+            showToast(`Añadido: ${product.name}`);
+        }
+
+        function updateCartUI() {
+            const items = Object.values(CART);
+            let totalQty = 0;
+            let totalAmount = 0;
+
+            const container = document.getElementById('cart-items');
+            container.innerHTML = '';
+            
+            const hasItems = items.length > 0;
+            document.getElementById('empty-msg').style.display = hasItems ? 'none' : 'flex';
+            document.querySelector('#cart-panel .border-t').style.display = hasItems ? 'block' : 'none';
+
+            items.forEach(item => {
+                totalQty += item.qty;
+                totalAmount += item.price * item.qty;
+                
+                const imgUrl = item.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=f1f5f9&color=64748b`;
+
+                const row = document.createElement('div');
+                row.className = 'flex gap-4 p-3 bg-white rounded-xl border border-slate-100 relative group transition hover:border-slate-200';
+                
+                const variantText = item.selectedVariant && !item.selectedVariant.startsWith('/') 
+                    ? `<div class="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md inline-block mt-1 tracking-wide">${item.selectedVariant}</div>` 
+                    : '';
+
+                row.innerHTML = `
+                    <img src="${imgUrl}" class="w-16 h-16 rounded-lg object-cover bg-slate-50 flex-shrink-0">
+                    <div class="flex-1 min-w-0 flex flex-col justify-center">
+                        <h4 class="font-bold text-sm text-slate-800 truncate pr-6">${item.name}</h4>
+                        ${variantText}
+                        <div class="flex items-center gap-2 mt-1">
+                           <span class="text-xs font-medium text-slate-400">${item.qty} x ${formatPrice(item.price)}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end justify-between py-1">
+                        <button onclick="removeFromCart('${item.cartKey}')" class="text-slate-300 hover:text-red-500 transition p-1">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                        <span class="font-bold text-slate-900 text-sm whitespace-nowrap">${formatPrice(item.price * item.qty)}</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+
+            document.getElementById('sticky-total').textContent = formatPrice(totalAmount);
+            document.getElementById('cart-final-total').textContent = formatPrice(totalAmount);
+            
+            const badge = document.getElementById('cart-count');
+            badge.textContent = totalQty;
+            badge.classList.toggle('scale-0', totalQty === 0);
+
+            const sticky = document.getElementById('sticky-bar');
+            if (totalQty > 0) sticky.classList.remove('translate-y-[150%]');
+            else sticky.classList.add('translate-y-[150%]');
+
+            lucide.createIcons();
+        }
+
+        function removeFromCart(key) { delete CART[key]; updateCartUI(); }
+        
+        function toggleCart() {
+            const modal = document.getElementById('cart-modal');
+            const panel = document.getElementById('cart-panel');
+            
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    panel.classList.remove('translate-x-full');
+                }, 10);
+                document.body.style.overflow = 'hidden';
+            } else {
+                modal.classList.add('opacity-0');
+                panel.classList.add('translate-x-full');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    document.body.style.overflow = '';
+                }, 300);
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input-desktop').value = '';
+            document.getElementById('search-input-mobile').value = '';
+            renderProducts();
+        }
+
+        function sendWhatsApp() {
+            const items = Object.values(CART);
+            if (items.length === 0) return;
+
+            const name = document.getElementById('cust-name').value.trim();
+            const note = document.getElementById('cust-note').value.trim();
+            const phone = document.getElementById('cust-phone').value.trim();
+            
+            if (!name || !phone) { showToast("❌ Faltan datos de contacto"); return; }
+
+            let text = `*SOLICITUD WEB - ${CONFIG.storeName}*\n`;
+            text += `📅 Fecha: ${new Date().toLocaleDateString()}\n`;
+            text += `👤 *Cliente:* ${name}\n`;
+            text += `📞 *Tel:* ${phone}\n`;
+            if(note) text += `📝 *Nota:* ${note}\n`;
+            text += `\n*PEDIDO DETALLADO:*\n`;
+            
+            let total = 0;
+            items.forEach(i => {
+                const sub = i.price * i.qty;
+                total += sub;
+                const v = i.selectedVariant && !i.selectedVariant.startsWith('/') ? ` [${i.selectedVariant}]` : '';
+                text += `▫️ ${i.qty}x ${i.name}${v} (${formatPrice(sub)})\n`;
+            });
+            
+            text += `\n*💰 TOTAL A PAGAR: ${formatPrice(total)}*`;
+
+            const url = `https://wa.me/${CONFIG.prefix}${CONFIG.phone}?text=${encodeURIComponent(text)}`;
+            window.open(url, '_blank');
+        }
+    </script>
+</body>
+</html>
